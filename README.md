@@ -27,9 +27,11 @@ You need a keyboard to play.
 
 ## The story
 
-Gravity started in 2018 as a project at the Ironhack coding bootcamp. It was called IronSpace back then, and the target was the Ironhack logo.
+Each commit link below opens the code as it was at that moment.
 
-In the years since, it has mainly been a playground for testing AI. In 2021 that meant training a neural network with TensorFlow.js to fly the ship (removed in 2023). More recently it has meant building the game with AI coding assistants, including the procedurally generated 3D planets, ship, target and stars.
+Gravity started in 2018 as a project at the Ironhack coding bootcamp. It was called IronSpace back then, and the target was the Ironhack logo ([`ee8bcc4`](https://github.com/Girgetto/gravity/tree/ee8bcc47392ca628dbbe15b4c108e14dcb1483f6), March 2018).
+
+In the years since, it has mainly been a playground for testing AI. In 2021 that meant training a neural network with TensorFlow.js to fly the ship ([`f94e414`](https://github.com/Girgetto/gravity/tree/f94e414cbcbcce529274260e0cb20edaa310434a)), an experiment removed in 2023 ([`94fa75d`](https://github.com/Girgetto/gravity/tree/94fa75d1f0b7b22b5f66d3dca2e0898e962a6d4f)). More recently it has meant building the game with AI coding assistants, including the procedurally generated 3D planets ([`53ff6bc`](https://github.com/Girgetto/gravity/tree/53ff6bc420d758dce1eedf4ea925795a782ce891)), ship and target ([`ee417bd`](https://github.com/Girgetto/gravity/tree/ee417bd3f0afbec37751d7ac9167efbcc82c588b)) and stars ([`760c618`](https://github.com/Girgetto/gravity/tree/760c6187cee00fdf74bf3ee8f818eb8af6651804)).
 
 ## Run it locally
 
