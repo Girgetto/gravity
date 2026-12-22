@@ -18,7 +18,7 @@ You need a keyboard to play.
 ## How to play
 
 - Reach the green target beacon to clear the level. There is a warm-up with no planets, then 11 levels.
-- Every planet pulls you in. The heavier it is, the stronger and wider its pull. A dashed ring shows how far it reaches, and an arrow on your ship shows which way you are being dragged.
+- Every planet pulls you in. The heavier it is, the stronger and wider its pull. It bends space around it: the stars behind it curve into arcs, which grow brighter while it has hold of you.
 - There is almost no friction in space, so you keep drifting after you release the thrust. Use that, and the planets' gravity, to slingshot around them.
 - The screen edges bounce you back.
 - If you hit a planet, your ship explodes and restarts from the left side. The clock keeps running.

@@ -14,10 +14,11 @@ $(document).ready(() => {
   let scorePopups = [];
 
   function drawGameplay() {
-    starField.draw();
+    starField.draw(planets);
     spaceShip.draw();
     if (goal) goal.draw(spaceShip.ctx);
     planets.forEach((p) => p.draw(spaceShip.ctx));
+    spaceShip.drawExplosion();
     drawScorePopups(spaceShip.ctx);
     game.drawHud();
 

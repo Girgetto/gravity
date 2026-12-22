@@ -7,6 +7,9 @@ const STAR_NEAR = 1; // depth of the closest star, drawn at full size
 const STAR_FAR = 5;
 const STAR_DRIFT = 0.6; // pixels per frame for a star at depth STAR_NEAR
 const STAR_SPRITE_SIZE = 64;
+// Faint far stars, dense enough to show how space is bent around planets
+const DUST_COUNT = 2800;
+const DUST_DRIFT = 0.25;
 // Star temperatures: blue, white, warm yellow, orange
 const STAR_COLORS = ["170, 200, 255", "255, 255, 255", "255, 236, 190", "255, 200, 160"];
 
@@ -45,6 +48,7 @@ function StarField(ctx, canvas, options = {}) {
   this.sprites = STAR_COLORS.map((color) => createStarSprite(color, false));
   this.flareSprites = STAR_COLORS.map((color) => createStarSprite(color, true));
   this.stars = this.generateStars();
+  this.dust = this.generateDust();
   this.shootingStars = [];
   this.framesToShootingStar = this.randomBetween(30, 90);
 }
@@ -75,7 +79,49 @@ StarField.prototype.generateStars = function () {
   return stars;
 };
 
-StarField.prototype.drawStar = function (star) {
+StarField.prototype.generateDust = function () {
+  return Array.from({ length: DUST_COUNT }, () => ({
+    x: this.randomBetween(0, this.canvas.width),
+    y: this.randomBetween(0, this.canvas.height),
+    size: this.randomBetween(0.8, 1.9),
+    alpha: this.randomBetween(0.2, 0.6),
+    color: Math.floor(Math.random() * STAR_COLORS.length),
+  }));
+};
+
+// Lensed dust is drawn as an arc around its planet, brighter while it pulls
+StarField.prototype.drawDust = function (planets) {
+  const ctx = this.ctx;
+  ctx.lineCap = "round";
+
+  for (const star of this.dust) {
+    star.x -= DUST_DRIFT;
+    if (star.x < 0) star.x += this.canvas.width;
+
+    const { x, y, stretch, planet } = warpStar(star.x, star.y, planets);
+    const color = `rgb(${STAR_COLORS[star.color]})`;
+    const bent = Math.min((stretch - 1) / 2, 1);
+    const pull = planet ? Math.min(planet.pullStrength || 0, 1) : 0;
+    ctx.globalAlpha = Math.min(star.alpha * (1 + bent * 0.5 + pull), 1);
+
+    if (stretch < 1.15) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x - star.size / 2, y - star.size / 2, star.size, star.size);
+      continue;
+    }
+
+    const radius = Math.hypot(x - planet.posX, y - planet.posY);
+    const angle = Math.atan2(y - planet.posY, x - planet.posX);
+    const half = (star.size * stretch) / radius;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = star.size;
+    ctx.beginPath();
+    ctx.arc(planet.posX, planet.posY, radius, angle - half, angle + half);
+    ctx.stroke();
+  }
+};
+
+StarField.prototype.drawStar = function (star, planets) {
   const { width, height } = this.canvas;
 
   // Slide sideways through the world and wrap around. Perspective divides the
@@ -85,14 +131,25 @@ StarField.prototype.drawStar = function (star) {
   if (star.x < -span / 2) star.x += span;
   star.phase += star.twinkleSpeed;
 
-  const screenX = width / 2 + star.x / star.z;
-  const screenY = height / 2 + star.y / star.z;
+  const { x: screenX, y: screenY, stretch, planet } = warpStar(
+    width / 2 + star.x / star.z,
+    height / 2 + star.y / star.z,
+    planets
+  );
   const nearness = (STAR_FAR - star.z) / (STAR_FAR - STAR_NEAR);
   const size = (4 + nearness * nearness * 14) * star.size * (star.flare ? 1.8 : 1);
   const sprite = (star.flare ? this.flareSprites : this.sprites)[star.color];
 
   this.ctx.globalAlpha = (0.35 + nearness * 0.55) * (0.8 + Math.sin(star.phase) * 0.2);
-  this.ctx.drawImage(sprite, screenX - size / 2, screenY - size / 2, size, size);
+  // Smeared along the circle around the lensing planet
+  this.ctx.save();
+  this.ctx.translate(screenX, screenY);
+  if (planet) {
+    this.ctx.rotate(Math.atan2(screenY - planet.posY, screenX - planet.posX) + Math.PI / 2);
+    this.ctx.scale(Math.min(stretch, 4), 1);
+  }
+  this.ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
+  this.ctx.restore();
 };
 
 // A meteor crossing the upper part of the sky, heading down and to one side
@@ -159,12 +216,14 @@ StarField.prototype.drawShootingStar = function (meteor) {
   this.ctx.drawImage(this.sprites[meteor.color], headX - size / 2, headY - size / 2, size, size);
 };
 
-StarField.prototype.draw = function () {
+// Stars bend around any planets given, shooting stars pass in front of them
+StarField.prototype.draw = function (planets = []) {
   this.ctx.save();
   this.ctx.fillStyle = "#000";
   this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-  this.stars.forEach((star) => this.drawStar(star));
+  this.drawDust(planets);
+  this.stars.forEach((star) => this.drawStar(star, planets));
 
   if (--this.framesToShootingStar <= 0) {
     this.spawnShootingStar();
