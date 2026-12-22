@@ -3,7 +3,6 @@ $(document).ready(() => {
   const spaceShip = new SpaceShip(context.ctx, context.canvas);
   const game = new Game(context.ctx);
   const starField = new StarField(context.ctx, context.canvas);
-  const spaceWarp = new SpaceWarp(context.ctx, context.canvas);
   let planets = [];
   let goal = null;
   const TIME_LEFT_START = 1000;
@@ -16,7 +15,6 @@ $(document).ready(() => {
 
   function drawGameplay() {
     starField.draw(planets);
-    spaceWarp.draw(planets);
     spaceShip.draw();
     if (goal) goal.draw(spaceShip.ctx);
     planets.forEach((p) => p.draw(spaceShip.ctx));

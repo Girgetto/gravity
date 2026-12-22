@@ -45,7 +45,7 @@ function Planet({ posX, posY, radius, density, seed }) {
   this.spinSpeed = (Math.random() < 0.5 ? -1 : 1) / (240 + this.radius * 3);
   this.frame = Math.floor(Math.random() * 200);
   // How hard this planet is currently pulling the ship (0..1), set each tick
-  // by the ship's gravity pass and used to light up the bent space around it.
+  // by the ship's gravity pass and used to brighten the stars it bends.
   this.pullStrength = 0;
 }
 
