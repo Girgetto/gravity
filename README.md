@@ -4,6 +4,8 @@ An arcade space game for the browser. Fly your spaceship 🚀 to the target with
 
 **[Play it here](https://girgetto.github.io/gravity/)**
 
+Curious how it works? The **[wiki](https://girgetto.github.io/gravity/wiki.html)** explains each feature, with the code behind it.
+
 ## Controls
 
 | Key | Action |
