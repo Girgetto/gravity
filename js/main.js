@@ -129,13 +129,18 @@ $(document).ready(() => {
     return game.timeLeft <= 0;
   }
 
-  function update() {
+  // The ship keeps flying after a level is cleared, only the clock stops
+  function moveShip() {
     spaceShip.dangerLevel = 0;
     spaceShip.resetGravity();
     planets.forEach((planet) => spaceShip.collision(planet));
     spaceShip.update();
     if (goal) goal.update(spaceShip);
     planets.forEach((planet) => planet.collision(spaceShip));
+  }
+
+  function update() {
+    moveShip();
     checkCollisionsWithGoal();
 
     if (game.level <= game.totalLevels) {
@@ -153,6 +158,7 @@ $(document).ready(() => {
     if (levelClearDelay === 0) {
       update();
     } else {
+      moveShip();
       levelClearDelay++;
       if (levelClearDelay >= LEVEL_CLEAR_DELAY) {
         levelClearDelay = 0;
