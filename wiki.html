@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gravity wiki</title>
+  <link rel="stylesheet" href="css/wiki.css" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23c4ccc4' d='M16 1l4 13 11 9v4l-11-3-1 6h-6l-1-6-11 3v-4l11-9z'/%3E%3Cpath fill='%2346bee6' d='M16 9l2 7h-4z'/%3E%3C/svg%3E">
+</head>
+
+<body>
+  <main>
+    <header>
+      <h1>Gravity wiki</h1>
+      <p>How each feature of the game works, with the code behind it. The code is loaded from the game's own files, so it matches what you are playing.</p>
+      <p><a class="play" href="index.html">Play the game</a> <a href="https://github.com/Girgetto/gravity">Source on GitHub</a></p>
+    </header>
+
+    <nav aria-label="Contents">
+      <ol>
+        <li><a href="#loop">Game loop and screens</a></li>
+        <li><a href="#movement">Space movement</a></li>
+        <li><a href="#gravity">Gravity</a></li>
+        <li><a href="#planets">Planets: mass and size</a></li>
+        <li><a href="#generation">Planet generation</a></li>
+        <li><a href="#stars">Star generation</a></li>
+        <li><a href="#bent-space">Bent space</a></li>
+        <li><a href="#models">3D ship and target</a></li>
+        <li><a href="#explosion">Crash explosion</a></li>
+        <li><a href="#levels">Levels</a></li>
+        <li><a href="#target">Reaching the target</a></li>
+        <li><a href="#score">Timer and score</a></li>
+        <li><a href="#hud">HUD and arcade style</a></li>
+      </ol>
+    </nav>
+
+    <section id="loop">
+      <h2>Game loop and screens</h2>
+      <p>The whole game is drawn on a single 1500 × 800 canvas. <code>js/main.js</code> runs one tick 30 times a second. While a menu is showing it draws the stars and the title, game over or victory screen. While you are playing it moves the ship, checks for the target and the clock, then draws everything from back to front.</p>
+      <div class="code" data-src="js/main.js" data-from="function tick()"></div>
+      <div class="code" data-src="js/main.js" data-from="function gameplayTick()"></div>
+      <div class="code" data-src="js/main.js" data-from="function drawGameplay()"></div>
+    </section>
+
+    <section id="movement">
+      <h2>Space movement</h2>
+      <p>The ship has a position, a velocity (<code>dx</code>, <code>dy</code>) and a heading. <kbd>A</kbd> and <kbd>D</kbd> turn it by 0.1 radians per tick. <kbd>W</kbd> adds 0.4 of velocity along the heading. When you let go, only 1% of the speed is lost per tick, so the ship keeps drifting as it would in space. Speed is capped at 10 pixels per tick.</p>
+      <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.move = "></div>
+      <p>The keys are read into a map, so you can thrust and turn at the same time.</p>
+      <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.setListeners"></div>
+      <p>The edges of the screen bounce you back by flipping one side of the velocity. This lives at the end of <code>SpaceShip.prototype.draw</code>, which also shows a red ring near planets and shakes the ship when the pull is strong.</p>
+      <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.draw = "></div>
+    </section>
+
+    <section id="gravity">
+      <h2>Gravity</h2>
+      <p>Before the ship moves, every planet within reach adds its pull to the velocity.</p>
+      <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.collision"></div>
+      <p>The pull follows the inverse-square law, <code>G × mass / (distance² + softening²)</code>, with three changes that keep it playable:</p>
+      <ul>
+        <li>A softening length of 0.6 planet radii stops the force from blowing up near the surface.</li>
+        <li>The pull fades smoothly to zero over the outer 30% of the planet's reach.</li>
+        <li>It never exceeds 1.2 per tick.</li>
+      </ul>
+      <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.gravityFormula"></div>
+    </section>
+
+    <section id="planets">
+      <h2>Planets: mass and size</h2>
+      <p>A level gives each planet a position, a radius and a density. The mass is the area of the disk times the density. The square root of the mass, relative to a reference planet, then sets both the size you see and how far the pull reaches, so a dense planet looks bigger and pulls from further away.</p>
+      <div class="code" data-src="js/planet.js" data-from="function Planet("></div>
+      <p>Touching a planet blows up the ship.</p>
+      <div class="code" data-src="js/planet.js" data-from="Planet.prototype.collision"></div>
+    </section>
+
+    <section id="generation">
+      <h2>Planet generation</h2>
+      <p>There are no planet images. Every planet gets a random seed, and its surface is generated from that seed, so it looks different on each play. The density picks the kind of world: light planets are banded gas giants with a storm, medium ones have continents on an ocean, and dense ones are cratered rock.</p>
+      <div class="code" data-src="js/planet.js" data-from="function generatePlanetColorProfile"></div>
+      <h3>Random numbers and noise</h3>
+      <p>A small seeded random generator feeds a 3D value noise. Several octaves of noise are added together (fractal noise) to get natural looking shapes. The noise is sampled in 3D on the surface of a sphere, so the map has no seam.</p>
+      <div class="code" data-src="js/planetTexture.js" data-from="function createRandom"></div>
+      <div class="code" data-src="js/planetTexture.js" data-from="function createNoise"></div>
+      <h3>The three surfaces</h3>
+      <div class="code" data-src="js/planetTexture.js" data-from="function createGasSurface"></div>
+      <div class="code" data-src="js/planetTexture.js" data-from="function createTerraSurface"></div>
+      <div class="code" data-src="js/planetTexture.js" data-from="function createRockSurface"></div>
+      <h3>Spinning in 3D</h3>
+      <p>The surface is built once into a longitude and latitude map. For each pixel of the disk the game also works out once which part of the sphere it shows and how much light it gets. Spinning the planet then only shifts the longitude.</p>
+      <div class="code" data-src="js/planetTexture.js" data-from="function buildSurfaceMap"></div>
+      <div class="code" data-src="js/planetTexture.js" data-from="function createSpinningPlanet"></div>
+    </section>
+
+    <section id="stars">
+      <h2>Star generation</h2>
+      <p>The sky has two layers: 320 stars scattered through a 3D volume and projected with perspective, and 2800 faint specks of dust. Near stars are bigger, brighter and drift faster than far ones, which gives the feeling of depth. Stars twinkle, and some of the closest have four rays.</p>
+      <div class="code" data-src="js/starField.js" data-from="StarField.prototype.generateStars"></div>
+      <div class="code" data-src="js/starField.js" data-from="StarField.prototype.generateDust"></div>
+      <div class="code" data-src="js/starField.js" data-from="function createStarSprite"></div>
+      <div class="code" data-src="js/starField.js" data-from="StarField.prototype.drawStar = "></div>
+      <h3>Shooting stars</h3>
+      <p>Every 2 to 5 seconds a meteor crosses the upper part of the sky, with a tail that grows behind it and then fades out.</p>
+      <div class="code" data-src="js/starField.js" data-from="StarField.prototype.spawnShootingStar"></div>
+      <div class="code" data-src="js/starField.js" data-from="StarField.prototype.drawShootingStar"></div>
+    </section>
+
+    <section id="bent-space">
+      <h2>Bent space</h2>
+      <p>You can see gravity in the stars. Each planet acts as a gravitational lens: the light of the stars behind it is pushed outwards and stretched into arcs around it.</p>
+      <div class="code" data-src="js/spaceWarp.js" data-from="function warpStar"></div>
+      <p>The arcs made of dust also grow brighter while the planet has hold of your ship.</p>
+      <div class="code" data-src="js/starField.js" data-from="StarField.prototype.drawDust"></div>
+    </section>
+
+    <section id="models">
+      <h2>3D ship and target</h2>
+      <p>The ship and the target are low poly 3D models made of colored triangles, built in code. A tiny renderer in <code>js/mesh.js</code> draws them with a depth buffer and flat lighting, using the same light as the planets. No 3D library is involved.</p>
+      <div class="code" data-src="js/mesh.js" data-from="function createMeshRenderer"></div>
+      <div class="code" data-src="js/shipModel.js" data-from="function createShipModel"></div>
+      <p>The ship rolls into a turn and is seen slightly from below, so its sides show.</p>
+      <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.drawModel"></div>
+      <div class="code" data-src="js/targetModel.js" data-from="function createTargetModel"></div>
+      <div class="code" data-src="js/goal.js" data-from="Goal.prototype.drawModel"></div>
+    </section>
+
+    <section id="explosion">
+      <h2>Crash explosion</h2>
+      <p>When you hit a planet, panels of the ship tumble away from a low poly fireball, with sparks and a tilted shock wave. About a second later you start again from the left side, and the clock keeps running.</p>
+      <div class="code" data-src="js/explosionModel.js" data-from="function createExplosion"></div>
+    </section>
+
+    <section id="levels">
+      <h2>Levels</h2>
+      <p>There is a warm-up with no planets, then 11 levels. Each level is a function that returns where the target is and which planets are in the way, so adding a level means adding an entry to the list in <code>js/levels/index.js</code>. These are the first two:</p>
+      <div class="code" data-src="js/levels/index.js" data-from="const levelDefinitions" data-until="posX: 1200"></div>
+      <div class="code" data-src="js/levels/index.js" data-from="function getLevelConfiguration"></div>
+      <div class="code" data-src="js/game.js" data-from="Game.prototype.setLevel"></div>
+    </section>
+
+    <section id="target">
+      <h2>Reaching the target</h2>
+      <p>You clear a level as soon as the ship is inside the 100 × 100 box of the target. The target bursts into particles, the screen flashes, and the next level starts a moment later.</p>
+      <div class="code" data-src="js/goal.js" data-from="Goal.prototype.update"></div>
+      <div class="code" data-src="js/goal.js" data-from="Goal.prototype.triggerCelebration"></div>
+    </section>
+
+    <section id="score">
+      <h2>Timer and score</h2>
+      <p>Each level gives you 1000 ticks, about 33 seconds. If they run out, the game is over. Clearing a level is worth 1000 points plus twice the ticks you have left.</p>
+      <div class="code" data-src="js/main.js" data-from="function awardLevelClearScore"></div>
+      <p>The high score is kept in your browser's local storage.</p>
+      <div class="code" data-src="js/game.js" data-from="Game.prototype.persistHighScore"></div>
+      <div class="code" data-src="js/game.js" data-from="function readHighScore"></div>
+    </section>
+
+    <section id="hud">
+      <h2>HUD and arcade style</h2>
+      <p>The level, high score, score and timer bar sit at the top of the screen. The timer bar turns yellow and then red as time runs out. All text uses the same neon helpers, and CSS in <code>css/main.css</code> adds the scanlines and vignette.</p>
+      <div class="code" data-src="js/game.js" data-from="Game.prototype.drawHud"></div>
+      <div class="code" data-src="js/game.js" data-from="function drawArcadeText"></div>
+      <div class="code" data-src="js/game.js" data-from="function drawChromaticTitle"></div>
+    </section>
+  </main>
+
+  <script src="js/wiki.js"></script>
+</body>
+
+</html>
