@@ -1,7 +1,7 @@
 /**
- * Procedural planet surfaces. Every planet gets its own seed, and its surface
- * is computed pixel by pixel from 3D noise sampled on a sphere, then cached on
- * an offscreen canvas so the game loop only has to blit it.
+ * Procedural spinning planets. Every planet gets its own seed. Its surface is
+ * built once from 3D noise into a map that wraps around a sphere, and each
+ * frame that map is projected back onto a lit disk at the current spin angle.
  */
 const PLANET_LIGHT = normalizeVector(-0.55, -0.55, 0.63);
 
@@ -98,122 +98,94 @@ function mixColor(a, b, t) {
   ];
 }
 
-// Gas giant: turbulent latitude bands, sometimes with a storm
+// Turns a signed distance from an edge into 0..1, so flat shapes stay smooth
+function softEdge(distance, width) {
+  return Math.max(0, Math.min(distance / width + 0.5, 1));
+}
+
+// Gas giant: a few calm bands and one oval storm
 function createGasSurface(random, fbm, hue, sat) {
-  const bands = [];
-  for (let i = 0; i < 9; i++) {
-    bands.push(hslToRgb(
-      hue + (random() - 0.5) * 44,
-      sat + random() * 22,
-      34 + random() * 44
-    ));
-  }
-  const bandCount = 6 + random() * 6;
-  const turbulence = 0.15 + random() * 0.35;
-  const storm = random() < 0.65 ? {
-    dir: normalizeVector(random() - 0.5, random() - 0.3, 0.8),
-    size: 0.16 + random() * 0.16,
-    color: hslToRgb(hue + 170 + random() * 40, 42, 66),
-  } : null;
+  const tones = [
+    hslToRgb(hue, sat + 14, 44),
+    hslToRgb(hue - 8, sat + 8, 58),
+    hslToRgb(hue + 6, sat, 74),
+  ];
+  const bandCount = 2.5 + random() * 2.5;
+  const storm = normalizeVector(random() - 0.5, random() * 0.8 - 0.4, random() - 0.5);
+  const stormSize = 0.2 + random() * 0.12;
+  const stormColor = hslToRgb(hue + 180, 36, 70);
 
   return (x, y, z) => {
-    const warp = fbm(x * 2.2, y * 4, z * 2.2, 4) - 0.5;
-    const pos = (y + warp * turbulence + 2) * bandCount * 0.5;
+    const warp = fbm(x * 1.6, y * 2.5, z * 1.6, 3) - 0.5;
+    const pos = (y + warp * 0.3 + 2) * bandCount;
     const index = Math.floor(pos);
-    const blend = Math.max(0, (pos - index - 0.7) / 0.3);
     let color = mixColor(
-      bands[index % bands.length],
-      bands[(index + 1) % bands.length],
-      blend
+      tones[index % tones.length],
+      tones[(index + 1) % tones.length],
+      softEdge(pos - index - 0.96, 0.08)
     );
-    if (storm) {
-      const dx = x - storm.dir[0];
-      const dy = (y - storm.dir[1]) * 1.8;
-      const dz = z - storm.dir[2];
-      const d = Math.sqrt(dx * dx + dy * dy + dz * dz) / storm.size + warp;
-      if (d < 1) color = mixColor(storm.color, color, d * d);
-    }
+    const dx = x - storm[0], dy = (y - storm[1]) * 1.8, dz = z - storm[2];
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    color = mixColor(color, stormColor, softEdge(stormSize - d, 0.03));
     return color;
   };
 }
 
-// Living world: oceans, continents, polar caps and drifting cloud cover
+// Ocean world: flat continents on a flat sea
 function createTerraSurface(random, fbm, hue, sat) {
-  const deepSea = hslToRgb(hue + 16, sat + 24, 26);
-  const shallowSea = hslToRgb(hue, sat + 20, 46);
-  const landHue = 40 + random() * 80;
-  const lowland = hslToRgb(landHue, 24, 46);
-  const highland = hslToRgb(landHue - 18, 20, 32);
-  const peak = hslToRgb(46, 30, 80);
-  const ice = hslToRgb(46, 42, 89);
-  const seaLevel = 0.47 + random() * 0.09;
-  const scale = 1.6 + random() * 1.2;
-  const capLine = 0.72 + random() * 0.2;
-  const cloudCover = 0.52 + random() * 0.14;
+  const sea = hslToRgb(hue + 8, sat + 22, 42);
+  const land = hslToRgb(90 + random() * 60, 28, 62);
+  const seaLevel = 0.5 + random() * 0.06;
+  const scale = 1.3 + random() * 0.7;
 
   return (x, y, z) => {
-    const height = fbm(x * scale, y * scale, z * scale, 5);
-    let color;
-    if (height < seaLevel) {
-      color = mixColor(shallowSea, deepSea, (seaLevel - height) * 9);
-    } else {
-      const rise = (height - seaLevel) * 7;
-      color = rise < 0.7
-        ? mixColor(lowland, highland, rise / 0.7)
-        : mixColor(highland, peak, (rise - 0.7) * 1.6);
-    }
-    if (Math.abs(y) + (height - 0.5) * 0.5 > capLine) color = ice;
-    const cloud = fbm(x * 2.4 + 31, y * 5.5, z * 2.4, 4);
-    return mixColor(color, ice, (cloud - cloudCover) * 5);
+    const height = fbm(x * scale, y * scale, z * scale, 4);
+    return mixColor(sea, land, softEdge(height - seaLevel, 0.012));
   };
 }
 
-// Dense rock: mottled crust, craters and glowing or dark fissures
+// Dense rock: one crust color, darker plains and a handful of craters
 function createRockSurface(random, fbm, hue, sat) {
-  const dark = hslToRgb(hue - 8, sat, 24);
-  const base = hslToRgb(hue, sat + 4, 44);
-  const pale = hslToRgb(hue + 12, sat - 8, 62);
-  const molten = random() < 0.4;
-  const fissure = molten ? hslToRgb(30, 95, 60) : hslToRgb(hue - 10, sat, 16);
+  const base = hslToRgb(hue, sat + 8, 56);
+  const plain = hslToRgb(hue - 6, sat + 6, 46);
+  const hollow = hslToRgb(hue - 8, sat + 4, 34);
   const craters = [];
-  const craterCount = 14 + Math.floor(random() * 22);
+  const craterCount = 8 + Math.floor(random() * 8);
   for (let i = 0; i < craterCount; i++) {
     craters.push({
-      dir: normalizeVector(random() - 0.5, random() - 0.5, random() - 0.3),
-      size: 0.06 + Math.pow(random(), 2.5) * 0.3,
+      dir: normalizeVector(random() - 0.5, random() - 0.5, random() - 0.5),
+      size: 0.08 + random() * random() * 0.24,
     });
   }
 
   return (x, y, z) => {
-    const crust = fbm(x * 2.6, y * 2.6, z * 2.6, 5);
-    let color = crust < 0.5
-      ? mixColor(dark, base, (crust - 0.3) * 5)
-      : mixColor(base, pale, (crust - 0.5) * 5);
-
-    const vein = Math.abs(fbm(x * 2 + 11, y * 2, z * 2 + 23, 4) - 0.5);
-    if (vein < 0.022) color = mixColor(fissure, color, vein / 0.022);
-
+    const crust = fbm(x * 1.7, y * 1.7, z * 1.7, 3);
+    let color = mixColor(base, plain, softEdge(crust - 0.53, 0.012));
     for (let i = 0; i < craters.length; i++) {
       const c = craters[i];
       const dx = x - c.dir[0], dy = y - c.dir[1], dz = z - c.dir[2];
-      const d2 = dx * dx + dy * dy + dz * dz;
-      const reach = c.size * 1.25;
-      if (d2 > reach * reach) continue;
-      const d = Math.sqrt(d2) / c.size;
-      // +1 on the side of the crater facing the light, -1 on the far side
-      const facing = (dx * PLANET_LIGHT[0] + dy * PLANET_LIGHT[1]) /
-        (Math.sqrt(d2) || 1);
-      if (d < 0.8) {
-        color = mixColor(color, dark, 0.45 + facing * 0.45);
-      } else if (d < 1) {
-        color = mixColor(color, dark, 0.25);
-        color = mixColor(color, pale, -facing);
-      } else {
-        color = mixColor(color, pale, (1.25 - d) * 4 * (0.4 + facing * 0.6));
-      }
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      color = mixColor(color, hollow, softEdge(c.size - d, 0.02));
     }
     return color;
   };
+}
+
+// Samples the surface on a longitude / latitude grid. Both sides are powers of
+// two so the longitude can wrap with a bit mask while the planet spins.
+function buildSurfaceMap(surface, width, height) {
+  const data = new Uint8ClampedArray(width * height * 3);
+  for (let v = 0; v < height; v++) {
+    const lat = ((v + 0.5) / height - 0.5) * Math.PI;
+    const y = Math.sin(lat);
+    const ring = Math.cos(lat);
+    for (let u = 0; u < width; u++) {
+      const lon = (u / width) * Math.PI * 2;
+      const color = surface(Math.sin(lon) * ring, y, Math.cos(lon) * ring);
+      data.set(color, (v * width + u) * 3);
+    }
+  }
+  return data;
 }
 
 /**
@@ -222,9 +194,10 @@ function createRockSurface(random, fbm, hue, sat) {
  * @param  {number} seed - same seed, same planet
  * @param  {number} hue - base tint of the planet class
  * @param  {number} sat - base saturation of the planet class
- * @return {HTMLCanvasElement} a lit, shaded disk of side 2 * radius
+ * @return {{canvas: HTMLCanvasElement, render: function(number)}} a square of
+ * side 2 * radius, redrawn by render(turns) where 1 turn is a full rotation
  */
-function generatePlanetTexture({ radius, type, seed, hue, sat }) {
+function createSpinningPlanet({ radius, type, seed, hue, sat }) {
   const random = createRandom(seed);
   const fbm = createNoise(random);
   const builders = {
@@ -234,8 +207,13 @@ function generatePlanetTexture({ radius, type, seed, hue, sat }) {
   };
   const surface = builders[type](random, fbm, hue + (random() - 0.5) * 24, sat);
 
+  let width = 64;
+  while (width < radius * 4 && width < 512) width *= 2;
+  const height = width / 2;
+  const map = buildSurfaceMap(surface, width, height);
+
   // Supersample small planets so their detail stays smooth
-  const size = Math.ceil(radius * 2 * (radius < 60 ? 2 : 1));
+  const size = Math.ceil(radius * 2 * (radius < 30 ? 2 : 1));
   const half = size / 2;
   const canvas = document.createElement("canvas");
   canvas.width = size;
@@ -243,11 +221,19 @@ function generatePlanetTexture({ radius, type, seed, hue, sat }) {
   const ctx = canvas.getContext("2d");
   const image = ctx.createImageData(size, size);
 
-  // Random axis tilt, applied to the point where the noise is sampled
-  const roll = (random() - 0.5) * 1.2;
-  const pitch = (random() - 0.5) * 0.9;
+  // Random tilt of the spin axis
+  const roll = (random() - 0.5) * 0.9;
+  const pitch = 0.15 + random() * 0.35;
   const cosR = Math.cos(roll), sinR = Math.sin(roll);
   const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+
+  // Which part of the map each pixel sees, and how lit it is, never changes
+  // while spinning (only the longitude shifts), so work it out once.
+  const offsets = new Int32Array(size * size);
+  const columns = new Float32Array(size * size);
+  const rows = new Float32Array(size * size);
+  const lights = new Float32Array(size * size);
+  let count = 0;
 
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
@@ -257,29 +243,59 @@ function generatePlanetTexture({ radius, type, seed, hue, sat }) {
       const coverage = Math.min((1 - d) * half + 0.5, 1);
       if (coverage <= 0) continue;
 
-      const nz = Math.sqrt(Math.max(1 - d * d, 0));
-      const x = nx * cosR - ny * sinR;
-      const rolledY = nx * sinR + ny * cosR;
+      const scale = d > 1 ? 1 / d : 1;
+      const sx = nx * scale;
+      const sy = ny * scale;
+      const nz = Math.sqrt(Math.max(1 - sx * sx - sy * sy, 0));
+      const x = sx * cosR - sy * sinR;
+      const rolledY = sx * sinR + sy * cosR;
       const y = rolledY * cosP - nz * sinP;
       const z = rolledY * sinP + nz * cosP;
-      const color = surface(x, y, z);
 
       const lambert = Math.max(
-        nx * PLANET_LIGHT[0] + ny * PLANET_LIGHT[1] + nz * PLANET_LIGHT[2],
+        sx * PLANET_LIGHT[0] + sy * PLANET_LIGHT[1] + nz * PLANET_LIGHT[2],
         0
       );
-      // Half smooth, half stepped: round, but still cel shaded like the ship
-      const stepped = Math.floor(lambert * 4 + 0.5) / 4;
-      const light = 0.22 + (lambert + stepped) * 0.52;
+      const lat = Math.asin(Math.max(-1, Math.min(y, 1)));
 
-      const offset = (py * size + px) * 4;
-      image.data[offset] = color[0] * light;
-      image.data[offset + 1] = color[1] * light;
-      image.data[offset + 2] = color[2] * light;
-      image.data[offset + 3] = coverage * 255;
+      offsets[count] = (py * size + px) * 4;
+      columns[count] = (Math.atan2(x, z) / (Math.PI * 2) + 1) * width;
+      rows[count] = Math.max(
+        0,
+        Math.min((lat / Math.PI + 0.5) * height - 0.5, height - 1.001)
+      );
+      lights[count] = 0.3 + lambert * 0.8;
+      image.data[offsets[count] + 3] = coverage * 255;
+      count++;
     }
   }
 
-  ctx.putImageData(image, 0, 0);
-  return canvas;
+  const mask = width - 1;
+
+  function render(turns) {
+    const shift = (turns - Math.floor(turns)) * width;
+    const pixels = image.data;
+    for (let i = 0; i < count; i++) {
+      // Bilinear sample of the surface map
+      const u = columns[i] + shift;
+      const v = rows[i];
+      const u0 = u | 0, v0 = v | 0;
+      const fu = u - u0, fv = v - v0;
+      const left = u0 & mask, right = (u0 + 1) & mask;
+      const top = v0 * width, bottom = top + width;
+      const a = (top + left) * 3, b = (top + right) * 3;
+      const c = (bottom + left) * 3, d = (bottom + right) * 3;
+      const light = lights[i];
+      const offset = offsets[i];
+      for (let k = 0; k < 3; k++) {
+        const upper = map[a + k] + (map[b + k] - map[a + k]) * fu;
+        const lower = map[c + k] + (map[d + k] - map[c + k]) * fu;
+        pixels[offset + k] = (upper + (lower - upper) * fv) * light;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+
+  render(0);
+  return { canvas, render };
 }
