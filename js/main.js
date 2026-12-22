@@ -18,6 +18,7 @@ $(document).ready(() => {
     spaceShip.draw();
     if (goal) goal.draw(spaceShip.ctx);
     planets.forEach((p) => p.draw(spaceShip.ctx));
+    spaceShip.drawExplosion();
     drawScorePopups(spaceShip.ctx);
     game.drawHud();
 

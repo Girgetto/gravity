@@ -7,6 +7,8 @@ const spaceShipColor = "#FFF";
 // Camera tilt that shows the sides of the ship, and how far it rolls in a turn
 const SHIP_TILT = 0.45;
 const SHIP_MAX_BANK = 0.7;
+// Size on screen relative to the model
+const SHIP_SCALE = 0.5;
 
 function SpaceShip(ctx, canvas) {
   this.canvas = canvas;
@@ -33,13 +35,13 @@ function SpaceShip(ctx, canvas) {
   this.maxGravityForce = 1.2;
   this.gravityInfluenceRadius = 420;
   this.model = createShipModel();
-  this.mesh = createMeshRenderer(60);
+  this.mesh = createMeshRenderer(60 * SHIP_SCALE);
   this.bank = 0;
   this.explosion = {
     active: false,
     frame: 0,
     duration: 30,
-    maxRadius: 70,
+    blast: null,
     posX: 0,
     posY: 0,
   };
@@ -143,7 +145,6 @@ SpaceShip.prototype.update = function () {
 
 SpaceShip.prototype.draw = function () {
   if (this.explosion.active) {
-    this.drawExplosion();
     return;
   }
 
@@ -153,8 +154,8 @@ SpaceShip.prototype.draw = function () {
     this.ctx.globalCompositeOperation = "lighter";
     this.ctx.beginPath();
     this.ctx.strokeStyle = `rgba(255, 55, 55, ${Math.min(this.dangerLevel, 1) * 0.85})`;
-    this.ctx.lineWidth = 2 + this.dangerLevel * 3;
-    this.ctx.arc(this.posX, this.posY, 22 + this.dangerLevel * 12, 0, Math.PI * 2);
+    this.ctx.lineWidth = 1 + this.dangerLevel * 2;
+    this.ctx.arc(this.posX, this.posY, (22 + this.dangerLevel * 12) * SHIP_SCALE, 0, Math.PI * 2);
     this.ctx.stroke();
     this.ctx.restore();
   }
@@ -168,6 +169,7 @@ SpaceShip.prototype.draw = function () {
   this.ctx.save();
   this.ctx.translate(this.posX + shakeX, this.posY + shakeY);
   this.ctx.rotate(this.angle);
+  this.ctx.scale(SHIP_SCALE, SHIP_SCALE);
 
   if (this.throttle) {
     this.drawThrusterBurst();
@@ -198,40 +200,19 @@ SpaceShip.prototype.draw = function () {
 SpaceShip.prototype.drawModel = function (x, y) {
   const { canvas, radius, render } = this.mesh;
   render(this.model, (point) =>
-    rotateX(rotateZ(rotateX(point, this.bank), this.angle), SHIP_TILT)
+    rotateX(rotateZ(rotateX(point, this.bank), this.angle), SHIP_TILT).map(
+      (v) => v * SHIP_SCALE
+    )
   );
   this.ctx.drawImage(canvas, x - radius, y - radius, radius * 2, radius * 2);
 };
 
+// Drawn apart from the ship, so that the blast can go in front of the planets
 SpaceShip.prototype.drawExplosion = function () {
-  this.ctx.save();
-  this.ctx.translate(this.explosion.posX, this.explosion.posY);
-
-  const progress = this.explosion.frame / this.explosion.duration;
-  const outerRadius = this.explosion.maxRadius * progress;
-  const middleRadius = outerRadius * 0.65;
-  const innerRadius = outerRadius * 0.35;
-
-  this.ctx.globalCompositeOperation = "lighter";
-
-  const layers = [
-    { radius: outerRadius, color: "255, 112, 67", alpha: 0.4 },
-    { radius: middleRadius, color: "255, 213, 79", alpha: 0.6 },
-    { radius: innerRadius, color: "255, 255, 255", alpha: 0.8 },
-  ];
-
-  layers.forEach(({ radius, color, alpha }) => {
-    if (radius <= 0) {
-      return;
-    }
-
-    this.ctx.beginPath();
-    this.ctx.fillStyle = `rgba(${color}, ${Math.max(1 - progress, 0) * alpha})`;
-    this.ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    this.ctx.fill();
-  });
-
-  this.ctx.restore();
+  const { active, blast, posX, posY, frame, duration } = this.explosion;
+  if (active) {
+    blast.draw(this.ctx, posX, posY, frame / duration);
+  }
 };
 
 SpaceShip.prototype.triggerExplosion = function (posX, posY) {
@@ -243,6 +224,7 @@ SpaceShip.prototype.triggerExplosion = function (posX, posY) {
   this.explosion.frame = 0;
   this.explosion.posX = posX;
   this.explosion.posY = posY;
+  this.explosion.blast = createExplosion(this.model);
   this.dx = 0;
   this.dy = 0;
   this.dAngle = 0;

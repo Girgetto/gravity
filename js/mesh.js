@@ -87,7 +87,7 @@ function createMeshRenderer(radius) {
   const image = ctx.createImageData(size, size);
   const depth = new Float32Array(size * size);
 
-  function fill([a, b, c], color) {
+  function fill([a, b, c], color, glow) {
     const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     if (Math.abs(area) < 1e-6) return;
 
@@ -102,7 +102,8 @@ function createMeshRenderer(radius) {
         normal[2] * PLANET_LIGHT[2]),
       0
     );
-    const light = 0.3 + lambert * 0.8;
+    // Glowing things like fire barely darken on the side away from the light
+    const light = glow ? 0.75 + lambert * 0.35 : 0.3 + lambert * 0.8;
     const red = color[0] * light, green = color[1] * light, blue = color[2] * light;
 
     const minX = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
@@ -146,7 +147,7 @@ function createMeshRenderer(radius) {
           z * MESH_SUPERSAMPLE,
         ];
       });
-      fill(points, triangles[i].color);
+      fill(points, triangles[i].color, triangles[i].glow);
     }
     ctx.putImageData(image, 0, 0);
   }
