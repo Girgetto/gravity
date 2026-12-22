@@ -19,7 +19,7 @@ jobs:
       - name: Stage game files
         run: |
           mkdir -p site
-          cp -r index.html css js img font site/
+          cp -r index.html css js font site/
 
       - name: Install butler
         run: |
