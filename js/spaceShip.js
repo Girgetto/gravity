@@ -47,17 +47,14 @@ function SpaceShip(ctx, canvas) {
   // Proximity state
   this.dangerLevel = 0;
 
-  // Net gravity acting on the ship this frame (for physics feedback visuals)
+  // Net gravity acting on the ship this frame (shakes it when strong)
   this.gravity = { x: 0, y: 0, strength: 0 };
-  this.dominantPull = null;
-  this.pullParticles = [];
 }
 
 SpaceShip.prototype.resetGravity = function () {
   this.gravity.x = 0;
   this.gravity.y = 0;
   this.gravity.strength = 0;
-  this.dominantPull = null;
 };
 
 SpaceShip.prototype.collision = function (planet) {
@@ -94,9 +91,6 @@ SpaceShip.prototype.collision = function (planet) {
       planet.pullStrength || 0,
       Math.min(force / this.maxGravityForce, 1)
     );
-    if (!this.dominantPull || force > this.dominantPull.force) {
-      this.dominantPull = { planet, force };
-    }
   }
 
   // Danger proximity: within 2x the planet radius
@@ -142,50 +136,9 @@ SpaceShip.prototype.update = function () {
     return;
   }
 
-  this.updatePullParticles();
-
   // Velocity is integrated into position exactly once per frame, in move().
   this.angle += this.dAngle;
   this.move();
-};
-
-SpaceShip.prototype.updatePullParticles = function () {
-  for (const p of this.pullParticles) {
-    p.x += p.vx;
-    p.y += p.vy;
-    p.life--;
-  }
-  this.pullParticles = this.pullParticles.filter((p) => p.life > 0);
-
-  if (!this.dominantPull) {
-    return;
-  }
-
-  const { planet, force } = this.dominantPull;
-  const strength = Math.min(force / this.maxGravityForce, 1);
-  if (strength < 0.04 || this.pullParticles.length > 50) {
-    return;
-  }
-
-  const pullAngle = Math.atan2(planet.posY - this.posY, planet.posX - this.posX);
-  const perpAngle = pullAngle + Math.PI / 2;
-  const count = strength > 0.45 ? 2 : 1;
-
-  for (let i = 0; i < count; i++) {
-    const sideOffset = (Math.random() - 0.5) * 44;
-    const backOffset = Math.random() * 14;
-    const speed = 2.5 + strength * 4.5;
-
-    this.pullParticles.push({
-      x: this.posX + Math.cos(perpAngle) * sideOffset - Math.cos(pullAngle) * backOffset,
-      y: this.posY + Math.sin(perpAngle) * sideOffset - Math.sin(pullAngle) * backOffset,
-      vx: Math.cos(pullAngle) * speed,
-      vy: Math.sin(pullAngle) * speed,
-      life: 16,
-      maxLife: 16,
-      hue: planet.colorProfile ? planet.colorProfile.hue : 190,
-    });
-  }
 };
 
 SpaceShip.prototype.draw = function () {
@@ -193,10 +146,6 @@ SpaceShip.prototype.draw = function () {
     this.drawExplosion();
     return;
   }
-
-  // Gravity feedback: streaks pulled toward the planet + net-force arrow
-  this.drawPullParticles();
-  this.drawGravityIndicator();
 
   // Danger proximity ring
   if (this.dangerLevel > 0) {
@@ -252,80 +201,6 @@ SpaceShip.prototype.drawModel = function (x, y) {
     rotateX(rotateZ(rotateX(point, this.bank), this.angle), SHIP_TILT)
   );
   this.ctx.drawImage(canvas, x - radius, y - radius, radius * 2, radius * 2);
-};
-
-SpaceShip.prototype.drawPullParticles = function () {
-  if (this.pullParticles.length === 0) return;
-
-  this.ctx.save();
-  this.ctx.globalCompositeOperation = "lighter";
-  this.ctx.lineCap = "round";
-
-  for (const p of this.pullParticles) {
-    const fade = p.life / p.maxLife;
-    this.ctx.beginPath();
-    this.ctx.strokeStyle = `hsla(${p.hue}, 55%, 74%, ${fade * 0.55})`;
-    this.ctx.lineWidth = 1.5;
-    this.ctx.moveTo(p.x - p.vx * 2, p.y - p.vy * 2);
-    this.ctx.lineTo(p.x, p.y);
-    this.ctx.stroke();
-  }
-
-  this.ctx.restore();
-};
-
-SpaceShip.prototype.drawGravityIndicator = function () {
-  const strength = this.gravity.strength;
-  if (strength < 0.025) return;
-
-  const magnitude = Math.sqrt(
-    this.gravity.x * this.gravity.x + this.gravity.y * this.gravity.y
-  );
-  if (magnitude === 0) return;
-
-  const nx = this.gravity.x / magnitude;
-  const ny = this.gravity.y / magnitude;
-  const ratio = Math.min(strength / this.maxGravityForce, 1);
-
-  // Cyan when the tug is gentle, shifting to red as it gets dangerous
-  const hue = 190 - ratio * 190;
-  const alpha = 0.35 + ratio * 0.55;
-  const startDist = 20;
-  const length = 22 + ratio * 42;
-  const endX = this.posX + nx * (startDist + length);
-  const endY = this.posY + ny * (startDist + length);
-
-  this.ctx.save();
-  this.ctx.globalCompositeOperation = "lighter";
-  this.ctx.strokeStyle = `hsla(${hue}, 100%, 65%, ${alpha})`;
-  this.ctx.fillStyle = `hsla(${hue}, 100%, 65%, ${alpha})`;
-  this.ctx.shadowColor = `hsl(${hue}, 100%, 60%)`;
-  this.ctx.shadowBlur = 10;
-  this.ctx.lineWidth = 2 + ratio * 2;
-  this.ctx.lineCap = "round";
-
-  this.ctx.beginPath();
-  this.ctx.moveTo(this.posX + nx * startDist, this.posY + ny * startDist);
-  this.ctx.lineTo(endX, endY);
-  this.ctx.stroke();
-
-  // Arrowhead
-  const headSize = 6 + ratio * 5;
-  const headAngle = Math.atan2(ny, nx);
-  this.ctx.beginPath();
-  this.ctx.moveTo(endX, endY);
-  this.ctx.lineTo(
-    endX - Math.cos(headAngle - 0.45) * headSize,
-    endY - Math.sin(headAngle - 0.45) * headSize
-  );
-  this.ctx.lineTo(
-    endX - Math.cos(headAngle + 0.45) * headSize,
-    endY - Math.sin(headAngle + 0.45) * headSize
-  );
-  this.ctx.closePath();
-  this.ctx.fill();
-
-  this.ctx.restore();
 };
 
 SpaceShip.prototype.drawExplosion = function () {
@@ -389,7 +264,6 @@ SpaceShip.prototype.reset = function () {
   this.explosion.posX = this.posX;
   this.explosion.posY = this.posY;
   this.dangerLevel = 0;
-  this.pullParticles = [];
   this.resetGravity();
 };
 

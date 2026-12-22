@@ -75,7 +75,7 @@ StarField.prototype.generateStars = function () {
   return stars;
 };
 
-StarField.prototype.drawStar = function (star) {
+StarField.prototype.drawStar = function (star, planets) {
   const { width, height } = this.canvas;
 
   // Slide sideways through the world and wrap around. Perspective divides the
@@ -85,8 +85,11 @@ StarField.prototype.drawStar = function (star) {
   if (star.x < -span / 2) star.x += span;
   star.phase += star.twinkleSpeed;
 
-  const screenX = width / 2 + star.x / star.z;
-  const screenY = height / 2 + star.y / star.z;
+  const { x: screenX, y: screenY } = warpPoint(
+    width / 2 + star.x / star.z,
+    height / 2 + star.y / star.z,
+    planets
+  );
   const nearness = (STAR_FAR - star.z) / (STAR_FAR - STAR_NEAR);
   const size = (4 + nearness * nearness * 14) * star.size * (star.flare ? 1.8 : 1);
   const sprite = (star.flare ? this.flareSprites : this.sprites)[star.color];
@@ -159,12 +162,13 @@ StarField.prototype.drawShootingStar = function (meteor) {
   this.ctx.drawImage(this.sprites[meteor.color], headX - size / 2, headY - size / 2, size, size);
 };
 
-StarField.prototype.draw = function () {
+// Stars bend around any planets given, shooting stars pass in front of them
+StarField.prototype.draw = function (planets = []) {
   this.ctx.save();
   this.ctx.fillStyle = "#000";
   this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
 
-  this.stars.forEach((star) => this.drawStar(star));
+  this.stars.forEach((star) => this.drawStar(star, planets));
 
   if (--this.framesToShootingStar <= 0) {
     this.spawnShootingStar();
