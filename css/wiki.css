@@ -92,3 +92,25 @@ pre {
     font-size: 0.8rem;
     line-height: 1.5;
 }
+
+/* Syntax highlighting, in the colors of the game */
+.comment {
+    color: #7c86a8;
+    font-style: italic;
+}
+
+.string {
+    color: #00ff88;
+}
+
+.keyword {
+    color: #ff66c4;
+}
+
+.number {
+    color: #ffe300;
+}
+
+.call {
+    color: #00f0ff;
+}
