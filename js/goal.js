@@ -8,6 +8,9 @@ function Goal({ posX, posY }) {
   this.width = 100;
   this.height = 100;
   this.collision = false;
+  this.reached = false;
+  this.opacity = 1;
+  this.fadeDuration = 40;
   this.model = createTargetModel();
   this.mesh = createMeshRenderer(60);
   this.frame = 0;
@@ -21,9 +24,16 @@ function Goal({ posX, posY }) {
 
 Goal.prototype.draw = function (ctx) {
   this.frame++;
+  if (this.reached) {
+    this.opacity = Math.max(0, this.opacity - 1 / this.fadeDuration);
+  }
 
   const cx = this.posX + this.width / 2;
   const cy = this.posY + this.height / 2;
+
+  // Everything but the celebration burst fades out once the target is reached
+  ctx.save();
+  ctx.globalAlpha = this.opacity;
 
   // Pulsing attraction rings
   ctx.save();
@@ -70,6 +80,8 @@ Goal.prototype.draw = function (ctx) {
   ctx.fillText(labelText, cx, this.posY - 14);
   ctx.restore();
 
+  ctx.restore();
+
   // Celebration burst
   if (this.celebrating) {
     this.drawCelebration(ctx);
@@ -95,6 +107,7 @@ Goal.prototype.drawModel = function (ctx, x, y) {
 
 Goal.prototype.triggerCelebration = function () {
   if (this.celebrating) return;
+  this.reached = true;
   this.celebrating = true;
   this.celebrationFrame = 0;
   this.particles = [];
