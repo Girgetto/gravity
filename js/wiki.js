@@ -40,6 +40,38 @@ function extract(source, from, until) {
   return { code: until ? `${code}\n// ...` : code, first: start + 1, last: end + 1 };
 }
 
+// Just enough JavaScript highlighting for the game's own code. The order
+// matters: comments and strings come first, so nothing is colored inside them.
+const TOKENS = new RegExp(
+  [
+    /(\/\/.*|\/\*[\s\S]*?\*\/)/,
+    /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)/,
+    /\b(break|case|catch|const|continue|else|false|for|function|if|let|new|null|of|return|this|throw|true|try|typeof|undefined|var|while)\b/,
+    /\b(\d+(?:\.\d+)?)\b/,
+    /\b([A-Za-z_$][\w$]*)(?=\()/,
+  ]
+    .map((pattern) => pattern.source)
+    .join("|"),
+  "g"
+);
+// One name for each group of TOKENS
+const TOKEN_TYPES = ["comment", "string", "keyword", "number", "call"];
+
+function highlight(code) {
+  const node = document.createElement("code");
+  let done = 0;
+  code.replace(TOKENS, (match, ...groups) => {
+    const offset = groups[TOKEN_TYPES.length];
+    const span = element("span", match);
+    span.className = TOKEN_TYPES[groups.findIndex((group) => group !== undefined)];
+    node.append(code.slice(done, offset), span);
+    done = offset + match.length;
+    return match;
+  });
+  node.append(code.slice(done));
+  return node;
+}
+
 function element(tag, text) {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -60,7 +92,7 @@ function showCode(block) {
       link.href += `#L${found.first}-L${found.last}`;
       const pre = document.createElement("pre");
       pre.tabIndex = 0;
-      pre.appendChild(element("code", found.code));
+      pre.appendChild(highlight(found.code));
       block.appendChild(pre);
     })
     .catch(() => {
