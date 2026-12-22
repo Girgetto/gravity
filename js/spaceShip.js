@@ -44,8 +44,7 @@ function SpaceShip(ctx, canvas) {
     posY: 0,
   };
 
-  // Trail and proximity state
-  this.trail = [];
+  // Proximity state
   this.dangerLevel = 0;
 
   // Net gravity acting on the ship this frame (for physics feedback visuals)
@@ -143,12 +142,6 @@ SpaceShip.prototype.update = function () {
     return;
   }
 
-  // Record trail position before moving
-  this.trail.push({ x: this.posX, y: this.posY });
-  if (this.trail.length > 22) {
-    this.trail.shift();
-  }
-
   this.updatePullParticles();
 
   // Velocity is integrated into position exactly once per frame, in move().
@@ -200,9 +193,6 @@ SpaceShip.prototype.draw = function () {
     this.drawExplosion();
     return;
   }
-
-  // Draw motion trail
-  this.drawTrail();
 
   // Gravity feedback: streaks pulled toward the planet + net-force arrow
   this.drawPullParticles();
@@ -262,27 +252,6 @@ SpaceShip.prototype.drawModel = function (x, y) {
     rotateX(rotateZ(rotateX(point, this.bank), this.angle), SHIP_TILT)
   );
   this.ctx.drawImage(canvas, x - radius, y - radius, radius * 2, radius * 2);
-};
-
-SpaceShip.prototype.drawTrail = function () {
-  if (this.trail.length < 2) return;
-
-  this.ctx.save();
-  this.ctx.globalCompositeOperation = "lighter";
-
-  for (let i = 0; i < this.trail.length; i++) {
-    const t = this.trail[i];
-    const progress = i / this.trail.length;
-    const alpha = progress * 0.3;
-    const radius = progress * 4.5;
-
-    this.ctx.beginPath();
-    this.ctx.fillStyle = `rgba(100, 190, 255, ${alpha})`;
-    this.ctx.arc(t.x, t.y, radius, 0, Math.PI * 2);
-    this.ctx.fill();
-  }
-
-  this.ctx.restore();
 };
 
 SpaceShip.prototype.drawPullParticles = function () {
@@ -419,7 +388,6 @@ SpaceShip.prototype.reset = function () {
   this.explosion.frame = 0;
   this.explosion.posX = this.posX;
   this.explosion.posY = this.posY;
-  this.trail = [];
   this.dangerLevel = 0;
   this.pullParticles = [];
   this.resetGravity();
