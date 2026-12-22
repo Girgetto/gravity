@@ -4,6 +4,9 @@ const A_KEY = 65;
 const D_KEY = 68;
 const W_KEY = 87;
 const spaceShipColor = "#FFF";
+// Camera tilt that shows the sides of the ship, and how far it rolls in a turn
+const SHIP_TILT = 0.45;
+const SHIP_MAX_BANK = 0.7;
 
 function SpaceShip(ctx, canvas) {
   this.canvas = canvas;
@@ -29,11 +32,9 @@ function SpaceShip(ctx, canvas) {
   // Parameters to control the strength and reach of planetary gravity.
   this.maxGravityForce = 1.2;
   this.gravityInfluenceRadius = 420;
-  this.baseImage = new Image();
-  this.baseImage.src = './img/spaceship.png';
-  this.baseImage.onload = () => {
-    this.imageLoaded = true;
-  };
+  this.model = createShipModel();
+  this.mesh = createMeshRenderer(60);
+  this.bank = 0;
   this.explosion = {
     active: false,
     frame: 0,
@@ -233,20 +234,9 @@ SpaceShip.prototype.draw = function () {
     this.drawThrusterBurst();
   }
 
-  if (this.imageLoaded) {
-    this.ctx.save();
-    this.ctx.rotate(Math.PI / 2);
-    this.ctx.drawImage(
-      this.baseImage,
-      -this.baseImage.width / 8,
-      -this.baseImage.height / 8,
-      this.baseImage.width / 4,
-      this.baseImage.height / 4
-    );
-    this.ctx.restore();
-  }
-
   this.ctx.restore();
+
+  this.drawModel(this.posX + shakeX, this.posY + shakeY);
 
   if (this.posX < 0) {
     this.dx *= -1;
@@ -263,6 +253,15 @@ SpaceShip.prototype.draw = function () {
   if (this.posY > this.canvas.height) {
     this.dy *= -1;
   }
+};
+
+// Rolled into the turn, pointed along its heading, then seen slightly from below
+SpaceShip.prototype.drawModel = function (x, y) {
+  const { canvas, radius, render } = this.mesh;
+  render(this.model, (point) =>
+    rotateX(rotateZ(rotateX(point, this.bank), this.angle), SHIP_TILT)
+  );
+  this.ctx.drawImage(canvas, x - radius, y - radius, radius * 2, radius * 2);
 };
 
 SpaceShip.prototype.drawTrail = function () {
@@ -410,6 +409,7 @@ SpaceShip.prototype.reset = function () {
   this.posX = 50;
   this.posY = this.canvas.height / 2;
   this.angle = 0;
+  this.bank = 0;
   this.speed = 0;
   this.dx = 0;
   this.dy = 0;
@@ -429,7 +429,7 @@ SpaceShip.prototype.drawThrusterBurst = function () {
   const baseRadius = 6;
   const flicker = Math.random() * 6;
   const burstRadius = baseRadius + flicker;
-  const burstOffset = -this.baseImage.width / 16 - 8;
+  const burstOffset = -40;
 
   this.ctx.save();
   this.ctx.globalCompositeOperation = "lighter";
@@ -506,6 +506,10 @@ SpaceShip.prototype.move = function () {
   if (map[D_KEY]) {
     this.angle += angleChange;
   }
+
+  // Ease into the roll while turning and level out again afterwards
+  const turn = (map[D_KEY] ? 1 : 0) - (map[A_KEY] ? 1 : 0);
+  this.bank += (turn * SHIP_MAX_BANK - this.bank) * 0.2;
 
   // Apply acceleration if throttle is on
   if (this.throttle) {
