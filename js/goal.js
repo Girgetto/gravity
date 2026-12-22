@@ -8,8 +8,8 @@ function Goal({ posX, posY }) {
   this.width = 100;
   this.height = 100;
   this.collision = false;
-  this.img = new Image();
-  this.img.src = "./img/target.png";
+  this.model = createTargetModel();
+  this.mesh = createMeshRenderer(60);
   this.frame = 0;
 
   // Celebration state
@@ -52,8 +52,7 @@ Goal.prototype.draw = function (ctx) {
 
   ctx.restore();
 
-  // Target sprite
-  ctx.drawImage(this.img, this.posX, this.posY, this.width, this.height);
+  this.drawModel(ctx, cx, cy);
 
   // Bracketed neon TARGET label
   ctx.save();
@@ -75,6 +74,23 @@ Goal.prototype.draw = function (ctx) {
   if (this.celebrating) {
     this.drawCelebration(ctx);
   }
+};
+
+// The corner frame sways to show its depth while the gem inside it spins
+Goal.prototype.drawModel = function (ctx, x, y) {
+  const { canvas, radius, render } = this.mesh;
+  const { frame: corners, gem } = this.model;
+  const turn = this.frame * 0.04;
+  const sway = Math.sin(turn) * 0.7;
+  const nod = Math.cos(turn * 0.7) * 0.35;
+  const spinFrame = (point) => rotateX(rotateY(point, sway), nod);
+  const spinGem = (point) => rotateX(rotateY(point, turn * 1.6), 0.35);
+
+  render(
+    corners.concat(gem),
+    (point) => (point.isGem ? spinGem(point) : spinFrame(point))
+  );
+  ctx.drawImage(canvas, x - radius, y - radius, radius * 2, radius * 2);
 };
 
 Goal.prototype.triggerCelebration = function () {
