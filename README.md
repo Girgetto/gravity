@@ -55,4 +55,4 @@ It is written in plain JavaScript and drawn on an HTML canvas. Every push to `ma
 npm test
 ```
 
-This needs Node 22 and nothing else to install. For each level it searches for a way to fly to the target, holding the keys for at least 0.3 seconds at a time, then plays that route through the game loop. It shows that a level can be finished, not that it is easy. The tests also run on every pull request.
+This needs Node 22 and nothing else to install. For each level it searches for a way to fly to the target, holding the keys for at least 0.3 seconds at a time, then plays that route through the game loop. It shows that a level can be finished, not that it is easy. On GitHub they run only when a change touches the levels, the physics, the game loop or the tests.
