@@ -2,8 +2,10 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const { loadGame, replay } = require("./support/game");
 const { solve } = require("./support/solver");
+const { decode, load } = require("./support/routes");
 
 const { TOTAL_PLAYABLE_LEVELS } = loadGame();
+const routes = load();
 
 test("the game has levels to test", () => {
   assert.ok(TOTAL_PLAYABLE_LEVELS > 0);
@@ -11,10 +13,13 @@ test("the game has levels to test", () => {
 
 for (let level = 1; level <= TOTAL_PLAYABLE_LEVELS; level++) {
   test(`level ${level} can be finished`, (t) => {
+    // Replaying a saved route takes milliseconds. Search only if it stops working.
+    if (routes[level] && replay(level, decode(routes[level]))) return;
+
     const keys = solve(level);
     assert.ok(keys, `no route to the target was found on level ${level}`);
     assert.ok(replay(level, keys), "the route does not clear the level in the game loop");
-    t.diagnostic(`route takes ${(keys.length / 30).toFixed(1)} seconds`);
+    t.diagnostic(`level ${level} needed a new route, run "npm run routes" to save it`);
   });
 }
 
