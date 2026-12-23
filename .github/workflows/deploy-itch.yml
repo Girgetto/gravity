@@ -1,4 +1,4 @@
-name: Deploy to itch.io
+name: Deploy
 
 on:
   push:
@@ -9,8 +9,16 @@ env:
   ITCH_TARGET: girgetto/gravity
   ITCH_CHANNEL: html5
 
+permissions:
+  contents: read
+
 jobs:
-  deploy:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  itch:
+    name: Publish to itch.io
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
