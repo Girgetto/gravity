@@ -9,6 +9,8 @@ const SHIP_TILT = 0.45;
 const SHIP_MAX_BANK = 0.7;
 // Size on screen relative to the model
 const SHIP_SCALE = 0.5;
+// Share of its speed the ship keeps after hitting the edge of the screen
+const EDGE_BOUNCE_SPEED = 0.5;
 
 function SpaceShip(ctx, canvas) {
   this.canvas = canvas;
@@ -178,22 +180,6 @@ SpaceShip.prototype.draw = function () {
   this.ctx.restore();
 
   this.drawModel(this.posX + shakeX, this.posY + shakeY);
-
-  if (this.posX < 0) {
-    this.dx *= -1;
-  }
-
-  if (this.posY < 0) {
-    this.dy *= -1;
-  }
-
-  if (this.posX > this.canvas.width) {
-    this.dx *= -1;
-  }
-
-  if (this.posY > this.canvas.height) {
-    this.dy *= -1;
-  }
 };
 
 // Rolled into the turn, pointed along its heading, then seen slightly from below
@@ -355,4 +341,23 @@ SpaceShip.prototype.move = function () {
   // Update the position (single integration step per frame)
   this.posX += this.dx;
   this.posY += this.dy;
+
+  this.bounceOffEdges();
+};
+
+// Turns the ship back at the edges of the screen, slower than it arrived
+SpaceShip.prototype.bounceOffEdges = function () {
+  const { width, height } = this.canvas;
+  const hitSide = this.posX < 0 || this.posX > width;
+  const hitTopOrBottom = this.posY < 0 || this.posY > height;
+  if (!hitSide && !hitTopOrBottom) return;
+
+  // Put back on screen, so that a slowed ship cannot stay outside and flip again
+  this.posX = Math.min(Math.max(this.posX, 0), width);
+  this.posY = Math.min(Math.max(this.posY, 0), height);
+
+  if (hitSide) this.dx *= -1;
+  if (hitTopOrBottom) this.dy *= -1;
+  this.dx *= EDGE_BOUNCE_SPEED;
+  this.dy *= EDGE_BOUNCE_SPEED;
 };
