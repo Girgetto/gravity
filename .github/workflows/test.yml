@@ -1,10 +1,12 @@
 name: Test
 
-# Only for changes that can alter the result: the scripts the test loads, the
-# canvas size in index.html, and the test itself. Drawing code is stubbed out.
+# On pull requests, only for changes that can alter the result: the scripts the
+# test loads, the canvas size in index.html, and the test itself. Drawing code is
+# stubbed out. The deploy workflow also calls this one, on every push to master,
+# so nothing is published unless the tests pass.
 on:
   pull_request:
-    paths: &affects-levels
+    paths:
       - index.html
       - js/context.js
       - js/levels/**
@@ -16,9 +18,7 @@ on:
       - test/**
       - package.json
       - .github/workflows/test.yml
-  push:
-    branches: [master]
-    paths: *affects-levels
+  workflow_call:
 
 jobs:
   test:

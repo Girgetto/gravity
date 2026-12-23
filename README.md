@@ -47,7 +47,7 @@ python3 -m http.server 8000
 
 Then open <http://localhost:8000>. The game loads jQuery from a CDN, so you need an internet connection.
 
-It is written in plain JavaScript and drawn on an HTML canvas. Every push to `master` is also deployed to itch.io.
+It is written in plain JavaScript and drawn on an HTML canvas. Every push to `master` is deployed to GitHub Pages and itch.io, once the tests pass.
 
 ## Tests
 
@@ -55,4 +55,4 @@ It is written in plain JavaScript and drawn on an HTML canvas. Every push to `ma
 npm test
 ```
 
-This needs Node 22 and nothing else to install. For each level it replays a saved winning route (`test/routes.json`) through the game loop. If a change breaks a route, it searches for a new one, holding the keys for at least 0.3 seconds at a time, which takes longer. Run `npm run routes` to save what it finds. It shows that a level can be finished, not that it is easy. On GitHub they run only when a change touches the levels, the physics, the game loop or the tests.
+This needs Node 22 and nothing else to install. For each level it replays a saved winning route (`test/routes.json`) through the game loop. If a change breaks a route, it searches for a new one, holding the keys for at least 0.3 seconds at a time, which takes longer. Run `npm run routes` to save what it finds. It shows that a level can be finished, not that it is easy. On GitHub they run on every push to `master`, before anything is published, and on pull requests that touch the levels, the physics, the game loop or the tests.
