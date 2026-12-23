@@ -41,35 +41,3 @@ jobs:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
         run: |
           ./butler/butler push site "$ITCH_TARGET:$ITCH_CHANNEL" --userversion "1.0.${{ github.run_number }}"
-
-  # Needs Settings > Pages > Source set to "GitHub Actions". With "Deploy from a
-  # branch", GitHub publishes every push on its own, without waiting for tests.
-  pages:
-    name: Publish to GitHub Pages
-    needs: test
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Stage site files
-        run: |
-          mkdir -p site
-          cp -r index.html wiki.html css js font site/
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-
-      - id: deployment
-        uses: actions/deploy-pages@v5
