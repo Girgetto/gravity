@@ -1,0 +1,35 @@
+name: Test
+
+# Only for changes that can alter the result: the scripts the test loads, the
+# canvas size in index.html, and the test itself. Drawing code is stubbed out.
+on:
+  pull_request:
+    paths: &affects-levels
+      - index.html
+      - js/context.js
+      - js/levels/**
+      - js/goal.js
+      - js/game.js
+      - js/planet.js
+      - js/spaceShip.js
+      - js/main.js
+      - test/**
+      - package.json
+      - .github/workflows/test.yml
+  push:
+    branches: [master]
+    paths: *affects-levels
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check that every level can be finished
+        run: npm test

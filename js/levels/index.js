@@ -123,7 +123,7 @@ const levelDefinitions = [
         posX: 600,
         posY: (ctx.canvas.height / 3) * 2,
         radius: 28,
-        density: Math.pow(10, 7) * 0.8,
+        density: Math.pow(10, 6),
       },
       {
         posX: 850,

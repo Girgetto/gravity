@@ -1,0 +1,8 @@
+{
+  "name": "gravity",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "routes": "node test/save-routes.js"
+  }
+}
