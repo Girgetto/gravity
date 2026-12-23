@@ -49,8 +49,9 @@
       <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.move = "></div>
       <p>The keys are read into a map, so you can thrust and turn at the same time.</p>
       <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.setListeners"></div>
-      <p>The edges of the screen bounce you back by flipping one side of the velocity. This lives at the end of <code>SpaceShip.prototype.draw</code>, which also shows a red ring near planets and shakes the ship when the pull is strong.</p>
+      <p>The edges of the screen bounce you back and take away half of your speed. <code>SpaceShip.prototype.draw</code> shows a red ring near planets and shakes the ship when the pull is strong.</p>
       <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.draw = "></div>
+      <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.bounceOffEdges = "></div>
     </section>
 
     <section id="gravity">

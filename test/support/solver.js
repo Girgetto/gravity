@@ -32,7 +32,6 @@ function solve(level, { hold = 9, width = 4000, timeLimit = 999, game = loadGame
     planets.forEach((planet) => planet.collision(ship));
     if (arrived) return "arrived";
     if (ship.explosion.active) return "crashed";
-    ship.draw(); // bounces the ship off the edges
     return Object.fromEntries(STATE.map((key) => [key, ship[key]]));
   }
 
