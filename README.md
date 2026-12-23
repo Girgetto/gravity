@@ -48,3 +48,11 @@ python3 -m http.server 8000
 Then open <http://localhost:8000>. The game loads jQuery from a CDN, so you need an internet connection.
 
 It is written in plain JavaScript and drawn on an HTML canvas. Every push to `master` is also deployed to itch.io.
+
+## Tests
+
+```bash
+npm test
+```
+
+This needs Node 22 and nothing else to install. For each level it searches for a way to fly to the target, holding the keys for at least 0.3 seconds at a time, then plays that route through the game loop. It shows that a level can be finished, not that it is easy. The tests also run on every pull request.
