@@ -49,9 +49,10 @@
       <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.move = "></div>
       <p>The keys are read into a map, so you can thrust and turn at the same time.</p>
       <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.setListeners"></div>
-      <p>The edges of the screen bounce you back and take away half of your speed. <code>SpaceShip.prototype.draw</code> shows a red ring near planets and shakes the ship when the pull is strong.</p>
+      <p>Hitting an edge of the screen is an inelastic collision: only 15% of the speed into the edge comes back, and friction takes some of the speed along it, more for a harder hit. <code>SpaceShip.prototype.draw</code> shows a red ring near planets and shakes the ship when the pull is strong.</p>
       <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.draw = "></div>
       <div class="code" data-src="js/spaceShip.js" data-from="SpaceShip.prototype.bounceOffEdges = "></div>
+      <div class="code" data-src="js/spaceShip.js" data-from="function collide"></div>
     </section>
 
     <section id="gravity">

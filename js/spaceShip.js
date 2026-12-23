@@ -9,8 +9,10 @@ const SHIP_TILT = 0.45;
 const SHIP_MAX_BANK = 0.7;
 // Size on screen relative to the model
 const SHIP_SCALE = 0.5;
-// Share of its speed the ship keeps after hitting the edge of the screen
-const EDGE_BOUNCE_SPEED = 0.5;
+// Hitting the edge of the screen: share of the speed into the edge that comes
+// back (restitution), and how hard the edge drags on the speed along it (friction)
+const EDGE_RESTITUTION = 0.15;
+const EDGE_FRICTION = 0.3;
 
 function SpaceShip(ctx, canvas) {
   this.canvas = canvas;
@@ -345,19 +347,26 @@ SpaceShip.prototype.move = function () {
   this.bounceOffEdges();
 };
 
-// Turns the ship back at the edges of the screen, slower than it arrived
+// An inelastic collision with the edges of the screen: most of the speed into
+// the edge is lost, and friction takes some of the speed along it
 SpaceShip.prototype.bounceOffEdges = function () {
   const { width, height } = this.canvas;
-  const hitSide = this.posX < 0 || this.posX > width;
-  const hitTopOrBottom = this.posY < 0 || this.posY > height;
-  if (!hitSide && !hitTopOrBottom) return;
 
-  // Put back on screen, so that a slowed ship cannot stay outside and flip again
-  this.posX = Math.min(Math.max(this.posX, 0), width);
-  this.posY = Math.min(Math.max(this.posY, 0), height);
+  if (this.posX < 0 || this.posX > width) {
+    this.posX = Math.min(Math.max(this.posX, 0), width);
+    [this.dx, this.dy] = collide(this.dx, this.dy);
+  }
 
-  if (hitSide) this.dx *= -1;
-  if (hitTopOrBottom) this.dy *= -1;
-  this.dx *= EDGE_BOUNCE_SPEED;
-  this.dy *= EDGE_BOUNCE_SPEED;
+  if (this.posY < 0 || this.posY > height) {
+    this.posY = Math.min(Math.max(this.posY, 0), height);
+    [this.dy, this.dx] = collide(this.dy, this.dx);
+  }
 };
+
+// Velocity after a hit, split into the part into the edge and the part along it.
+// The harder the hit, the more friction takes, but it never reverses the slide.
+function collide(into, along) {
+  const drag = EDGE_FRICTION * (1 + EDGE_RESTITUTION) * Math.abs(into);
+  const slide = Math.sign(along) * Math.max(Math.abs(along) - drag, 0);
+  return [-into * EDGE_RESTITUTION, slide];
+}
