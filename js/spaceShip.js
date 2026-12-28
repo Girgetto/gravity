@@ -52,6 +52,9 @@ function SpaceShip(ctx, canvas) {
 
   // Proximity state
   this.dangerLevel = 0;
+  // How hot the hull is: follows dangerLevel, so the fire catches and dies down
+  this.heat = 0;
+  this.fireFrame = 0;
 
   // Net gravity acting on the ship this frame (shakes it when strong)
   this.gravity = { x: 0, y: 0, strength: 0 };
@@ -152,23 +155,19 @@ SpaceShip.prototype.draw = function () {
     return;
   }
 
-  // Danger proximity ring
-  if (this.dangerLevel > 0) {
-    this.ctx.save();
-    this.ctx.globalCompositeOperation = "lighter";
-    this.ctx.beginPath();
-    this.ctx.strokeStyle = `rgba(255, 55, 55, ${Math.min(this.dangerLevel, 1) * 0.85})`;
-    this.ctx.lineWidth = 1 + this.dangerLevel * 2;
-    this.ctx.arc(this.posX, this.posY, (22 + this.dangerLevel * 12) * SHIP_SCALE, 0, Math.PI * 2);
-    this.ctx.stroke();
-    this.ctx.restore();
-  }
-
   // Subtle rumble when the pull is strong — the ship physically feels it
   const pullRatio = Math.min(this.gravity.strength / this.maxGravityForce, 1);
   const shake = pullRatio > 0.35 ? (pullRatio - 0.35) * 4 : 0;
   const shakeX = (Math.random() - 0.5) * 2 * shake;
   const shakeY = (Math.random() - 0.5) * 2 * shake;
+
+  // Entering an atmosphere sets the air around the ship on fire
+  this.heat += (Math.min(this.dangerLevel, 1) - this.heat) * 0.25;
+  this.fireFrame++;
+  const burning = this.heat > 0.02;
+  if (burning) {
+    this.drawEntryFire(this.posX + shakeX, this.posY + shakeY);
+  }
 
   this.ctx.save();
   this.ctx.translate(this.posX + shakeX, this.posY + shakeY);
@@ -182,6 +181,98 @@ SpaceShip.prototype.draw = function () {
   this.ctx.restore();
 
   this.drawModel(this.posX + shakeX, this.posY + shakeY);
+
+  if (burning) {
+    this.drawBowShock(this.posX + shakeX, this.posY + shakeY);
+  }
+};
+
+// The direction the air rushes past from: where the ship is heading, or where
+// it is being pulled when it barely moves
+SpaceShip.prototype.headingIntoAir = function () {
+  if (Math.hypot(this.dx, this.dy) > 0.5) {
+    return Math.atan2(this.dy, this.dx);
+  }
+  return Math.atan2(this.gravity.y, this.gravity.x);
+};
+
+// A halo of flames all around the ship, blown back into a tail. Three layers,
+// from a wide red one to a small yellow-white core, grow with the heat.
+SpaceShip.prototype.drawEntryFire = function (x, y) {
+  const { ctx, heat, fireFrame } = this;
+  const layers = [
+    { size: 1, tail: 1, color: "255, 60, 20", alpha: 0.55 },
+    { size: 0.8, tail: 0.75, color: "255, 140, 30", alpha: 0.65 },
+    { size: 0.6, tail: 0.45, color: "255, 230, 150", alpha: 0.6 },
+  ];
+  const radius = 14 + heat * 8;
+  const points = 36;
+
+  ctx.save();
+  ctx.translate(x, y);
+  // +x is now where the ship is going, so the tail is blown towards -x
+  ctx.rotate(this.headingIntoAir());
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = Math.min(heat * 1.6, 1);
+
+  layers.forEach(({ size, tail, color, alpha }, layer) => {
+    const reach = radius * size;
+    const trail = reach * (1 + heat * 2.2 * tail);
+    const gradient = ctx.createRadialGradient(0, 0, reach * 0.3, -reach * 0.4, 0, trail * 1.25);
+    gradient.addColorStop(0, `rgba(${color}, ${alpha})`);
+    gradient.addColorStop(0.45, `rgba(${color}, ${alpha * 0.6})`);
+    gradient.addColorStop(1, `rgba(${color}, 0)`);
+    ctx.fillStyle = gradient;
+
+    ctx.beginPath();
+    for (let i = 0; i <= points; i++) {
+      const angle = ((i % points) / points) * Math.PI * 2;
+      const back = Math.max(-Math.cos(angle), 0);
+      // Every other point is a tongue of flame, each flickering on its own
+      const wave = Math.sin(fireFrame * 0.9 + (i % points) * 2.4 + layer * 1.7);
+      const tongue = i % 2 ? 1 + (0.18 + back * 0.3) * (1 + wave) : 0.9;
+      const px = Math.cos(angle) * reach * tongue * (1 + back * back * (trail / reach - 1));
+      const py = Math.sin(angle) * reach * tongue;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.fill();
+  });
+
+  // Embers torn off the hull, drifting down the tail
+  ctx.fillStyle = "#ffb347";
+  for (let i = 0; i < 9; i++) {
+    const age = (fireFrame * 0.07 + i * 0.37) % 1;
+    const px = -radius * (0.8 + age * (1.5 + heat * 2.5));
+    const py = Math.sin(i * 12.9) * radius * (0.4 + age * 0.7);
+    ctx.globalAlpha = heat * (1 - age);
+    ctx.fillRect(px, py, 2, 2);
+  }
+
+  ctx.restore();
+};
+
+// The white hot front where the ship hits the air, drawn over the hull
+SpaceShip.prototype.drawBowShock = function (x, y) {
+  const { ctx, heat, fireFrame } = this;
+  const radius = 11 + heat * 5 + Math.sin(fireFrame * 1.3) * 0.8;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(this.headingIntoAir());
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  [
+    { width: 6, color: "255, 110, 30", alpha: 0.5 },
+    { width: 2, color: "255, 240, 190", alpha: 0.9 },
+  ].forEach(({ width, color, alpha }) => {
+    ctx.beginPath();
+    ctx.strokeStyle = `rgba(${color}, ${alpha * heat})`;
+    ctx.lineWidth = width * (0.5 + heat * 0.5);
+    ctx.arc(0, 0, radius, -1.1, 1.1);
+    ctx.stroke();
+  });
+  ctx.restore();
 };
 
 // Rolled into the turn, pointed along its heading, then seen slightly from below
@@ -234,6 +325,7 @@ SpaceShip.prototype.reset = function () {
   this.explosion.posX = this.posX;
   this.explosion.posY = this.posY;
   this.dangerLevel = 0;
+  this.heat = 0;
   this.resetGravity();
 };
 
