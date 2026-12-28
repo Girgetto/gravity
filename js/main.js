@@ -15,9 +15,10 @@ $(document).ready(() => {
 
   function drawGameplay() {
     starField.draw(planets);
-    spaceShip.draw();
     if (goal) goal.draw(spaceShip.ctx);
     planets.forEach((p) => p.draw(spaceShip.ctx));
+    // After the planets, so that they do not cover the ship's entry fire
+    spaceShip.draw();
     spaceShip.drawExplosion();
     drawScorePopups(spaceShip.ctx);
     game.drawHud();
